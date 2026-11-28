@@ -12,8 +12,8 @@ jobs:
         id: unpack
         run: |
           set -e
-          z=$(ls rosy-probe*.zip *.zip 2>/dev/null | head -n1 || true)
-          if [ -z "$z" ]; then echo "::error::Положи rosy-probe.zip в корень репозитория"; exit 1; fi
+          z=$(ls rosy-probe-v2*.zip *.zip 2>/dev/null | head -n1 || true)
+          if [ -z "$z" ]; then echo "::error::Положи rosy-probe-v2.zip в корень репозитория"; exit 1; fi
           echo "zip: $z"
           rm -rf proj && mkdir proj
           python3 -m zipfile -e "$z" proj
@@ -31,4 +31,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: probe-boot
-          path: ${{ steps.unpack.outputs.dir }}/out/probe-boot.img
+          path: ${{ steps.unpack.outputs.dir }}/out/probe-boot-v2.img

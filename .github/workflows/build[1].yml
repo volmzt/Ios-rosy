@@ -1,0 +1,49 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick newest project zip
+        id: pick
+        run: |
+          set -e
+          zips=$(ls *.zip 2>/dev/null || true)
+          if [ -z "$zips" ]; then echo "::error::В корне репозитория нет zip-архива проекта"; exit 1; fi
+          echo "Found zips:"; echo "$zips" | sed 's/^/  /'
+          # newest by version number in the name (rosy-probe-v10.zip > rosy-probe-v2.zip), else by name
+          z=$(echo "$zips" | sort -V | tail -n1)
+          echo "Using: $z"
+          echo "zip=$z" >> "$GITHUB_OUTPUT"
+
+      - name: Unpack
+        id: unpack
+        run: |
+          set -e
+          rm -rf proj && mkdir proj
+          python3 -m zipfile -e "${{ steps.pick.outputs.zip }}" proj
+          d=$(find proj -maxdepth 3 -name Makefile -printf '%h\n' | head -n1)
+          if [ -z "$d" ]; then echo "::error::В архиве нет Makefile"; exit 1; fi
+          echo "project dir: $d"
+          echo "dir=$d" >> "$GITHUB_OUTPUT"
+
+      - name: Install cross toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+
+      - name: Build
+        run: make -C "${{ steps.unpack.outputs.dir }}"
+
+      - name: Verify version string
+        run: |
+          d="${{ steps.unpack.outputs.dir }}"
+          v=$(strings "$d/out/probe.elf" | grep -o 'ROSY PROBE v[0-9]*' | head -n1 || true)
+          echo "Build contains: ${v:-<no version string>}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe-boot-${{ steps.pick.outputs.zip }}
+          path: ${{ steps.unpack.outputs.dir }}/out/probe-boot.img
